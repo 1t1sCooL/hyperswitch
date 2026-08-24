@@ -1424,6 +1424,20 @@ pub fn reconstruct_payment_method_data_for_redirect_completion(
     }
 }
 
+/// UCS replaces the payment method with the token on the request that spends it, so the kind
+/// cannot be recovered there and has to be sent explicitly.
+fn ucs_connector_token_kind(
+    payment_method_data: &hyperswitch_domain_models::payment_method_data::PaymentMethodData,
+) -> payments_grpc::TokenKind {
+    use hyperswitch_domain_models::payment_method_data::{PaymentMethodData, WalletData};
+    match payment_method_data {
+        PaymentMethodData::Wallet(WalletData::ApplePay(_) | WalletData::GooglePay(_)) => {
+            payments_grpc::TokenKind::SingleUse
+        }
+        _ => payments_grpc::TokenKind::MultiUse,
+    }
+}
+
 pub fn build_unified_connector_service_payment_method(
     payment_method_data: hyperswitch_domain_models::payment_method_data::PaymentMethodData,
     payment_method_type: Option<PaymentMethodType>,
@@ -1432,10 +1446,12 @@ pub fn build_unified_connector_service_payment_method(
 ) -> CustomResult<payments_grpc::PaymentMethod, UnifiedConnectorServiceError> {
     // A connector tokenization token settles for any payment method, including wallets.
     if let Some(PaymentMethodToken::Token(token)) = payment_method_token {
+        let kind = ucs_connector_token_kind(&payment_method_data);
         return Ok(payments_grpc::PaymentMethod {
             payment_method: Some(PaymentMethod::Token(
                 payments_grpc::TokenPaymentMethodType {
                     token: Some(token.clone()),
+                    kind: kind.into(),
                 },
             )),
         });
@@ -2024,6 +2040,7 @@ pub fn build_unified_connector_service_payment_method(
                     Some(PaymentMethodToken::Token(token)) => {
                         let token_payment_method = payments_grpc::TokenPaymentMethodType {
                             token: Some(token.clone()),
+                            kind: payments_grpc::TokenKind::SingleUse.into(),
                         };
                         Ok(payments_grpc::PaymentMethod {
                             payment_method: Some(PaymentMethod::Token(token_payment_method)),
