@@ -358,6 +358,14 @@ impl
     }
 }
 
+/// Connectors whose UCS request carries the Tokenize pre-step token beside the payment method.
+fn ucs_token_travels_alongside(connector_name: &str) -> bool {
+    use std::str::FromStr;
+    common_enums::connector_enums::Connector::from_str(connector_name)
+        .map(|c| matches!(c, common_enums::connector_enums::Connector::Stripe))
+        .unwrap_or(false)
+}
+
 impl
     transformers::ForeignTryFrom<(
         &RouterData<Authorize, PaymentsAuthorizeData, PaymentsResponseData>,
@@ -374,11 +382,19 @@ impl
     ) -> Result<Self, Self::Error> {
         let currency = payments_grpc::Currency::foreign_try_from(router_data.request.currency)?;
 
+        let (pm_token_for_build, side_token) = match router_data.payment_method_token.clone() {
+            Some(hyperswitch_domain_models::router_data::PaymentMethodToken::Token(t))
+                if ucs_token_travels_alongside(&router_data.connector) =>
+            {
+                (None, Some(t))
+            }
+            other => (other, None),
+        };
         let payment_method =
             unified_connector_service::build_unified_connector_service_payment_method(
                 router_data.request.payment_method_data.clone(),
                 router_data.request.payment_method_type,
-                router_data.payment_method_token.as_ref(),
+                pm_token_for_build.as_ref(),
                 router_data.connector_meta_data.as_ref(),
             )?;
 
@@ -433,6 +449,7 @@ impl
         let order_details = build_ucs_order_details(router_data.request.order_details.as_deref());
         let l2_l3_data = build_ucs_l2_l3_data(router_data.l2_l3_data.as_deref());
         Ok(Self {
+            payment_method_token: side_token,
             split_payments: router_data
                 .request
                 .split_payments
@@ -632,7 +649,6 @@ impl
                         payment_method: Some(payments_grpc::payment_method::PaymentMethod::Token(
                             payments_grpc::TokenPaymentMethodType {
                                 token: Some(Secret::new(handle_token.to_string())),
-                                kind: payments_grpc::TokenKind::MultiUse.into(),
                             },
                         )),
                     })
@@ -709,6 +725,7 @@ impl
             .map(ConnectorState::foreign_from);
 
         Ok(Self {
+            payment_method_token: None,
             split_payments: None,
             domain_data: None,
             mit_category: None,
@@ -1897,6 +1914,7 @@ impl
             .transpose()?;
 
         Ok(Self {
+            payment_method_token: None,
             split_payments: None,
             domain_data: None,
             mit_category: None,
@@ -1996,11 +2014,19 @@ impl
     ) -> Result<Self, Self::Error> {
         let currency = payments_grpc::Currency::foreign_try_from(router_data.request.currency)?;
 
+        let (pm_token_for_build, side_token) = match router_data.payment_method_token.clone() {
+            Some(hyperswitch_domain_models::router_data::PaymentMethodToken::Token(t))
+                if ucs_token_travels_alongside(&router_data.connector) =>
+            {
+                (None, Some(t))
+            }
+            other => (other, None),
+        };
         let payment_method =
             unified_connector_service::build_unified_connector_service_payment_method(
                 router_data.request.payment_method_data.clone(),
                 router_data.request.payment_method_type,
-                router_data.payment_method_token.as_ref(),
+                pm_token_for_build.as_ref(),
                 router_data.connector_meta_data.as_ref(),
             )?;
 
@@ -2055,6 +2081,7 @@ impl
         let order_details = build_ucs_order_details(router_data.request.order_details.as_deref());
         let l2_l3_data = build_ucs_l2_l3_data(router_data.l2_l3_data.as_deref());
         Ok(Self {
+            payment_method_token: side_token,
             split_payments: router_data
                 .request
                 .split_payments
@@ -2242,6 +2269,7 @@ impl
             .transpose()?;
 
         Ok(Self {
+            payment_method_token: None,
             split_payments: router_data
                 .request
                 .split_payments
