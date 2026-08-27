@@ -1110,6 +1110,7 @@ async fn create_gpay_session_token(
             country_code: session_data.country.unwrap_or_default(),
             currency_code: router_data.request.currency,
             total_price_status: "Final".to_string(),
+            // total_price_status: GOOGLE_PAY_TOTAL_PRICE_STATUS_FINAL.to_string(),
             total_price: google_pay_amount,
         };
 
@@ -1151,11 +1152,14 @@ async fn create_gpay_session_token(
             let payment_types::GooglePayProviderDetails::GooglePayMerchantDetails(gpay_info) =
                 provider_details.clone();
 
+            // let request_assurance_details =
+            //     should_request_google_pay_assurance_details(connector, &cards);
             let gpay_allowed_payment_methods = get_allowed_payment_methods_from_cards(
                 cards,
                 &gpay_info.merchant_info.tokenization_specification,
                 is_billing_details_required,
                 wallet_blocking_config,
+                // request_assurance_details,
             )?;
 
             Ok(types::PaymentsSessionRouterData {
@@ -1166,6 +1170,9 @@ async fn create_gpay_session_token(
                                 merchant_info: payment_types::GpayMerchantInfo {
                                     merchant_name: gpay_info.merchant_info.merchant_name,
                                     merchant_id: gpay_info.merchant_info.merchant_id,
+                                    // merchant_id: remove_google_pay_placeholder_merchant_id(
+                                    //     gpay_info.merchant_info.merchant_id,
+                                    // ),
                                 },
                                 allowed_payment_methods: vec![gpay_allowed_payment_methods],
                                 transaction_info,
@@ -1241,6 +1248,15 @@ async fn create_gpay_session_token(
                             billing_address_required: Some(is_billing_details_required),
                             billing_address_parameters: billing_address_parameters.clone(),
                             allow_credit_cards,
+                            // assurance_details_required:
+                            //     should_request_google_pay_assurance_details(
+                            //         connector,
+                            //         &allowed_payment_methods.parameters,
+                            //     )
+                            //     .then_some(true)
+                            //     .or(allowed_payment_methods
+                            //         .parameters
+                            //         .assurance_details_required),
                             ..allowed_payment_methods.parameters
                         },
                         tokenization_specification: payment_types::GpayTokenizationSpecification {
@@ -1269,6 +1285,12 @@ async fn create_gpay_session_token(
                         payment_types::GpaySessionTokenResponse::GooglePaySession(
                             payment_types::GooglePaySessionResponse {
                                 merchant_info: gpay_data.merchant_info,
+                                // merchant_info: payment_types::GpayMerchantInfo {
+                                //     merchant_name: gpay_data.merchant_info.merchant_name,
+                                //     merchant_id: remove_google_pay_placeholder_merchant_id(
+                                //         gpay_data.merchant_info.merchant_id,
+                                //     ),
+                                // },
                                 allowed_payment_methods: gpay_allowed_payment_methods,
                                 transaction_info,
                                 connector: connector.connector_name.to_string(),
@@ -1300,12 +1322,30 @@ async fn create_gpay_session_token(
 
 /// Card Type for Google Pay Allowerd Payment Methods
 pub(crate) const CARD: &str = "CARD";
+// const GOOGLE_PAY_TOTAL_PRICE_STATUS_FINAL: &str = "FINAL";
+// const GOOGLE_PAY_PROD_MERCHANT_ID_PLACEHOLDER: &str = "valueTBDForProd";
+
+// fn should_request_google_pay_assurance_details(
+//     connector: &api::ConnectorData,
+//     gpay_cards: &payment_types::GpayAllowedMethodsParameters,
+// ) -> bool {
+//     matches!(connector.connector_name, enums::Connector::Cybersource)
+//         && gpay_cards
+//             .allowed_auth_methods
+//             .iter()
+//             .any(|auth_method| auth_method == "PAN_ONLY")
+// }
+
+// fn remove_google_pay_placeholder_merchant_id(merchant_id: Option<String>) -> Option<String> {
+//     merchant_id.filter(|merchant_id| merchant_id != GOOGLE_PAY_PROD_MERCHANT_ID_PLACEHOLDER)
+// }
 
 fn get_allowed_payment_methods_from_cards(
     gpay_cards: payment_types::GpayAllowedMethodsParameters,
     gpay_token_specific_data: &payment_types::GooglePayTokenizationSpecification,
     is_billing_details_required: bool,
     wallet_blocking_config: Option<&diesel_models::business_profile::WalletBlockingConfig>,
+    // request_assurance_details: bool,
 ) -> RouterResult<payment_types::GpayAllowedPaymentMethods> {
     let billing_address_parameters =
         is_billing_details_required.then_some(payment_types::GpayBillingAddressParameters {
@@ -1326,6 +1366,9 @@ fn get_allowed_payment_methods_from_cards(
             billing_address_required: Some(is_billing_details_required),
             billing_address_parameters: billing_address_parameters.clone(),
             allow_credit_cards,
+            // assurance_details_required: request_assurance_details
+            //     .then_some(true)
+            //     .or(gpay_cards.assurance_details_required),
             ..gpay_cards
         },
         payment_method_type: CARD.to_string(),

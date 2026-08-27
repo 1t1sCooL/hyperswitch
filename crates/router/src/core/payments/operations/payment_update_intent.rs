@@ -251,6 +251,11 @@ impl<F: Send + Clone> GetTracker<F, payments::PaymentIntentData<F>, PaymentsUpda
             })
             .unwrap_or(payment_intent.active_attempt_id);
 
+        // let force_3ds_challenge = helpers::get_force_3ds_challenge_from_authentication_type(
+        //     payment_intent.force_3ds_challenge,
+        //     authentication_type,
+        // );
+
         let payment_intent = hyperswitch_domain_models::payments::PaymentIntent {
             amount_details: updated_amount_details,
             description: description.or(payment_intent.description),
@@ -292,6 +297,7 @@ impl<F: Send + Clone> GetTracker<F, payments::PaymentIntentData<F>, PaymentsUpda
                 .attach_printable("Unable to decode shipping address")?,
             capture_method: capture_method.unwrap_or(payment_intent.capture_method),
             authentication_type: authentication_type.or(payment_intent.authentication_type),
+            // force_3ds_challenge,
             payment_link_config: payment_link_config
                 .map(ApiModelToDieselModelConvertor::convert_from)
                 .or(payment_intent.payment_link_config),

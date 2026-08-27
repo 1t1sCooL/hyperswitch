@@ -459,9 +459,16 @@ impl<F: Send + Clone + Sync> GetTracker<F, PaymentData<F>, api::PaymentsRequest>
             payments::types::SurchargeDetails::from((&request_surcharge_details, &payment_attempt))
         });
 
-        payment_intent.force_3ds_challenge = request
+                payment_intent.force_3ds_challenge = request
             .force_3ds_challenge
             .or(payment_intent.force_3ds_challenge);
+
+        // payment_intent.force_3ds_challenge =
+        //     helpers::get_force_3ds_challenge_from_authentication_type(
+        //         request.force_3ds_challenge,
+        //         request.authentication_type,
+        //     )
+        //     .or(payment_intent.force_3ds_challenge);
 
         payment_intent.payment_channel = request
             .payment_channel

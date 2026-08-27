@@ -912,6 +912,14 @@ impl<F: Send + Clone + Sync> GetTracker<F, PaymentData<F>, api::PaymentsRequest>
             });
 
         payment_attempt.installment_data = request.installment_data.clone().map(Into::into);
+        payment_attempt.authentication_type = request
+            .authentication_type
+            .or(payment_attempt.authentication_type);
+        payment_intent.force_3ds_challenge =
+            helpers::get_force_3ds_challenge_from_authentication_type(
+                payment_intent.force_3ds_challenge,
+                request.authentication_type,
+            );
 
         let payment_data = PaymentData {
             flow: PhantomData,
